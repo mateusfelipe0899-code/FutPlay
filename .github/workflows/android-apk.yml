@@ -1,0 +1,99 @@
+
+name: FutPlay - Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: futplay-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    name: Test and build debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract FutPlay ZIP
+        shell: bash
+        run: |
+          ARCHIVE="$(find . -maxdepth 1 -type f -iname 'FutPlay_MVP_0.1.1_GitHub_Build.zip' -print -quit)"
+          if [ -z "$ARCHIVE" ]; then
+            echo "ZIP do FutPlay não encontrado."
+            ls -la
+            exit 1
+          fi
+          mkdir -p build-source
+          unzip -q "$ARCHIVE" -d build-source
+          test -f build-source/FutPlay/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install dependencies
+        working-directory: build-source/FutPlay
+        run: npm install --no-audit --no-fund
+
+      - name: Run tests
+        working-directory: build-source/FutPlay
+        run: npm test
+
+      - name: Build web application
+        working-directory: build-source/FutPlay
+        run: npm run build
+
+      - name: Generate Android project
+        working-directory: build-source/FutPlay
+        run: npx cap add android
+
+      - name: Sync Android
+        working-directory: build-source/FutPlay
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: build-source/FutPlay/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FutPlay-debug-APK
+          path: build-source/FutPlay/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: FutPlay-web-dist
+          path: build-source/FutPlay/dist/
+          if-no-files-found: error
+          retention-days: 7
