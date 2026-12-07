@@ -31,7 +31,6 @@ jobs:
 
           if [ -z "$ARCHIVE" ]; then
             echo "ERRO: ZIP do FutPlay não encontrado."
-            echo "Arquivos disponíveis:"
             ls -la
             exit 1
           fi
@@ -47,7 +46,7 @@ jobs:
             exit 1
           fi
 
-          echo "Projeto FutPlay extraído com sucesso."
+          echo "Projeto extraído com sucesso."
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -62,6 +61,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Accept Android SDK licenses
         run: |
