@@ -24,18 +24,30 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract FutPlay ZIP
+      - name: Locate and extract FutPlay ZIP
         shell: bash
         run: |
-          ARCHIVE="$(find . -maxdepth 1 -type f -iname 'FutPlay_MVP_0.1.1_GitHub_Build.zip' -print -quit)"
+          ARCHIVE="$(find . -maxdepth 1 -type f -iname 'FutPlay_MVP_0.1.1_GitHub_Build*.zip' -print -quit)"
+
           if [ -z "$ARCHIVE" ]; then
-            echo "ZIP do FutPlay não encontrado."
+            echo "ERRO: ZIP do FutPlay não encontrado."
+            echo "Arquivos disponíveis:"
             ls -la
             exit 1
           fi
+
+          echo "ZIP encontrado: $ARCHIVE"
+
           mkdir -p build-source
           unzip -q "$ARCHIVE" -d build-source
-          test -f build-source/FutPlay/package.json
+
+          if [ ! -f build-source/FutPlay/package.json ]; then
+            echo "ERRO: package.json não encontrado."
+            find build-source -maxdepth 3 -type f | head -80
+            exit 1
+          fi
+
+          echo "Projeto FutPlay extraído com sucesso."
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -51,16 +63,23 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK
+      - name: Accept Android SDK licenses
         run: |
+          set +o pipefail
           yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Install dependencies
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Install JavaScript dependencies
         working-directory: build-source/FutPlay
         run: npm install --no-audit --no-fund
 
-      - name: Run tests
+      - name: Run automated tests
         working-directory: build-source/FutPlay
         run: npm test
 
@@ -72,11 +91,11 @@ jobs:
         working-directory: build-source/FutPlay
         run: npx cap add android
 
-      - name: Sync Android
+      - name: Sync Android project
         working-directory: build-source/FutPlay
         run: npx cap sync android
 
-      - name: Build APK
+      - name: Build Android APK
         working-directory: build-source/FutPlay/android
         run: |
           chmod +x ./gradlew
@@ -90,7 +109,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Upload web build
+      - name: Upload web application
         uses: actions/upload-artifact@v4
         with:
           name: FutPlay-web-dist
