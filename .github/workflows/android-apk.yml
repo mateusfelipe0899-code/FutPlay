@@ -1,10 +1,10 @@
-
 name: FutPlay - Build Android APK
 
 on:
   push:
     branches:
       - main
+      - feat/futplay-0.2.0
   workflow_dispatch:
 
 permissions:
@@ -16,37 +16,27 @@ concurrency:
 
 jobs:
   build-android:
-    name: Test and build debug APK
+    name: Test and build FutPlay 0.2.0 APK
     runs-on: ubuntu-latest
     timeout-minutes: 40
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Locate and extract FutPlay ZIP
+      - name: Locate and extract FutPlay 0.2.0 source
         shell: bash
         run: |
-          ARCHIVE="$(find . -maxdepth 1 -type f -iname 'FutPlay_MVP_0.1.1_GitHub_Build*.zip' -print -quit)"
+          ARCHIVE="FutPlay_MVP_0.2.0_GitHub.tar.xz"
+          test -f "$ARCHIVE" || { echo "Arquivo de código 0.2.0 não encontrado"; ls -la; exit 1; }
+          mkdir -p build-source/FutPlay
+          tar -xJf "$ARCHIVE" -C build-source/FutPlay
+          test -f build-source/FutPlay/package.json || { echo "package.json ausente"; exit 1; }
 
-          if [ -z "$ARCHIVE" ]; then
-            echo "ERRO: ZIP do FutPlay não encontrado."
-            ls -la
-            exit 1
-          fi
-
-          echo "ZIP encontrado: $ARCHIVE"
-
-          mkdir -p build-source
-          unzip -q "$ARCHIVE" -d build-source
-
-          if [ ! -f build-source/FutPlay/package.json ]; then
-            echo "ERRO: package.json não encontrado."
-            find build-source -maxdepth 3 -type f | head -80
-            exit 1
-          fi
-
-          echo "Projeto extraído com sucesso."
+      - name: Archive clean source project
+        shell: bash
+        run: |
+          cd build-source
+          zip -qr "$GITHUB_WORKSPACE/FutPlay-source.zip" FutPlay -x "FutPlay/node_modules/*" "FutPlay/android/*" "FutPlay/dist/*" "FutPlay/.git/*"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -65,16 +55,14 @@ jobs:
           packages: platform-tools
 
       - name: Accept Android SDK licenses
+        shell: bash
         run: |
           set +o pipefail
           yes | sdkmanager --licenses
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install JavaScript dependencies
         working-directory: build-source/FutPlay
@@ -86,6 +74,9 @@ jobs:
 
       - name: Build web application
         working-directory: build-source/FutPlay
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run build
 
       - name: Generate Android project
@@ -105,7 +96,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: FutPlay-debug-APK
+          name: FutPlay-0.2.0-debug-APK
           path: build-source/FutPlay/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
@@ -113,7 +104,15 @@ jobs:
       - name: Upload web application
         uses: actions/upload-artifact@v4
         with:
-          name: FutPlay-web-dist
+          name: FutPlay-0.2.0-web-dist
           path: build-source/FutPlay/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload clean source project
+        uses: actions/upload-artifact@v4
+        with:
+          name: FutPlay-0.2.0-source
+          path: FutPlay-source.zip
           if-no-files-found: error
           retention-days: 7
