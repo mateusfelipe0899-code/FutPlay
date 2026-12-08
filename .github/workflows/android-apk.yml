@@ -6,6 +6,7 @@ on:
       - feat/futplay-0.2.0
     paths:
       - FutPlay_MVP_0.3.0_Multisport.zip
+      - .github/workflows/android-apk.yml
   workflow_dispatch:
 
 permissions:
@@ -78,8 +79,10 @@ jobs:
       - name: Build web application
         working-directory: build-source/FutPlay
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          # Supabase URL and publishable key are intentionally public client config.
+          # Database access is protected by RLS policies in supabase/schema.sql.
+          VITE_SUPABASE_URL: https://eytcoeblttztlrocyted.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_YioRRyXmoE46rpacQCjaMQ_Mwa9D7eY
         run: npm run build
 
       - name: Generate Android project
