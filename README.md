@@ -1,32 +1,29 @@
-# FutPlay
+# FutPlay — versão 0.3.0 Multiesportiva
 
-Repositório do aplicativo FutPlay. A branch `main` preserva a versão estável; o desenvolvimento 0.2.0 acontece em `feat/futplay-0.2.0`.
+O FutPlay está sendo ampliado de futebol para 12 modalidades da API-Sports: Futebol, AFL, Baseball, Basquete, Fórmula 1, Handebol, Hockey, MMA, NBA, NFL/NCAA, Rugby e Vôlei.
 
-## Build Android 0.2.0
+## Publicar o código e gerar o APK
 
-O workflow `.github/workflows/android-apk.yml`:
-1. Extrai o pacote de código versionado.
-2. Instala dependências Node.
-3. Executa Vitest.
-4. Gera o build web.
-5. Sincroniza Capacitor.
-6. Compila o APK Android debug.
-7. Publica APK, web dist e fonte como artifacts por 7 dias.
+1. Baixe o pacote `FutPlay_MVP_0.3.0_Multisport.zip` disponibilizado nesta conversa.
+2. Envie esse arquivo para a raiz deste repositório, mantendo exatamente esse nome.
+3. Abra Actions → **FutPlay 0.3.0 - Build Android APK** → Run workflow.
+4. Ao terminar, baixe o artifact **FutPlay-0.3.0-debug-APK**.
 
 ## Ativar dados reais
 
-Configure os secrets `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` no GitHub Actions.
-
 No Supabase:
-- Execute `supabase/schema.sql`.
-- Cadastre `API_FOOTBALL_KEY` como secret da Edge Function.
-- Publique `supabase/functions/football-data`.
+- Execute `FutPlay/supabase/migrations/202612080001_multisport_quota.sql` (ou o schema completo num projeto novo).
+- Publique `FutPlay/supabase/functions/sports-data`.
+- Cadastre `API_SPORTS_KEY` nos Edge Function Secrets.
 
-Nunca exponha `SUPABASE_SERVICE_ROLE_KEY` nem `API_FOOTBALL_KEY` no app ou no GitHub Actions.
+No GitHub, configure os Actions secrets:
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
 
-## Limitações conhecidas
+Sem esses passos, o app continua em modo de demonstração. A chave API-Sports nunca deve ser colocada no app ou em variável `VITE_*`.
 
-- APK debug, não release assinado.
-- Notificações locais exigem o app aberto; push em segundo plano ainda não está implementado.
-- A atualização de placares depende da cota do provedor.
-- Só cadastrar fontes de transmissão autorizadas.
+## Plano gratuito
+
+A integração aplica cache compartilhado e limite interno de 90 chamadas/dia por modalidade, com 9 por minuto, para manter margem em relação à cota gratuita publicada pelo provedor. Não promete atualização segundo a segundo.
+
+Veja `docs/MULTISPORT_SETUP.md` dentro do pacote para o passo a passo completo.
