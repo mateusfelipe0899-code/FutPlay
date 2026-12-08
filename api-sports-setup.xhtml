@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="referrer" content="no-referrer" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' https://eytcoeblttztlrocyted.supabase.co; base-uri 'none'; form-action 'none'" />
+<title>Ativar dados reais · FutPlay</title>
+<style type="text/css"><![CDATA[
+:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#07110d;color:#edf7f0}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 0%,#103b29 0,#07110d 58%)}
+main{width:min(100%,460px);padding:26px;border:1px solid #254936;border-radius:22px;background:#0d1913;box-shadow:0 18px 60px #0008}
+.brand{display:flex;align-items:center;gap:10px;color:#64e2a3;font-weight:800;letter-spacing:.04em}
+.logo{width:38px;height:38px;border-radius:12px;background:#55d99a;color:#062215;display:grid;place-items:center;font-size:22px}
+h1{font-size:25px;line-height:1.15;margin:24px 0 10px}
+p{color:#a8b9ad;line-height:1.55;font-size:14px}
+label{display:block;font-size:13px;font-weight:700;margin:22px 0 8px}
+input{width:100%;border:1px solid #345443;border-radius:12px;background:#07110d;color:#fff;padding:15px;font-size:15px;outline:none}
+input:focus{border-color:#59d99c;box-shadow:0 0 0 3px #59d99c22}
+button{width:100%;border:0;border-radius:12px;background:#59d99c;color:#062215;font-size:15px;font-weight:800;padding:15px;margin-top:14px}
+button:disabled{opacity:.55}
+.status{min-height:22px;margin-top:15px;font-size:13px;color:#b8c9be}
+.note{border-top:1px solid #263d30;margin-top:22px;padding-top:15px;font-size:12px;color:#83988a;line-height:1.5}
+a{color:#70e5ac}
+]]></style>
+</head>
+<body>
+<main>
+<div class="brand"><span class="logo">F</span> FUTPLAY</div>
+<h1>Ativar dados esportivos reais</h1>
+<p>Esta é uma configuração única e segura. A chave será enviada diretamente ao Supabase por HTTPS e armazenada no Vault. Ela não será salva no navegador, no aplicativo ou no GitHub.</p>
+<p>Abra o painel da API-Sports, copie sua chave de API e cole no campo abaixo. <a href="https://dashboard.api-football.com/" target="_blank" rel="noreferrer">Abrir painel API-Sports</a>.</p>
+<form id="setup">
+<label for="apiKey">Chave da API-Sports</label>
+<input id="apiKey" name="apiKey" type="password" minlength="16" maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole sua chave aqui" required="required" />
+<button id="save" type="submit">Salvar e ativar dados reais</button>
+</form>
+<div id="status" class="status" role="status" aria-live="polite"></div>
+<div class="note">O link de configuração é temporário e funciona uma única vez. Após salvar, ele será invalidado automaticamente. Não compartilhe este link.</div>
+</main>
+<script type="text/javascript"><![CDATA[
+const form=document.getElementById('setup');
+const input=document.getElementById('apiKey');
+const button=document.getElementById('save');
+const status=document.getElementById('status');
+const token=location.hash.slice(1);
+if(!/^[a-f0-9]{64}$/i.test(token)){
+  form.hidden=true;
+  status.textContent='Link inválido, expirado ou já utilizado. Solicite uma nova ativação.';
+}
+form.addEventListener('submit',async(event)=>{
+  event.preventDefault();
+  const apiKey=input.value.trim();
+  if(!token||apiKey.length<16||/\s/.test(apiKey)){
+    status.textContent='Confira a chave informada e tente novamente.';
+    return;
+  }
+  button.disabled=true;
+  status.textContent='Salvando a chave com segurança…';
+  try{
+    const response=await fetch('https://eytcoeblttztlrocyted.supabase.co/functions/v1/api-sports-setup',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({token,apiKey})
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||!result.ok) throw new Error(result.error||'Não foi possível salvar a chave.');
+    input.value='';
+    form.hidden=true;
+    history.replaceState(null,'',location.pathname);
+    status.textContent='Chave salva no Vault. A integração do FutPlay está configurada; já podemos testar os dados reais.';
+  }catch(error){
+    status.textContent=error instanceof Error?error.message:'Falha ao salvar. Tente novamente.';
+    button.disabled=false;
+  }
+});
+]]></script>
+</body>
+</html>
