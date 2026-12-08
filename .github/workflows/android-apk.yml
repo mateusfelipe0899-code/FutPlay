@@ -1,10 +1,13 @@
-
-name: FutPlay - Build Android APK
+name: FutPlay 0.3.1 - Build Android APK
 
 on:
   push:
     branches:
-      - main
+      - feat/futplay-0.2.0
+    paths:
+      - FutPlay_MVP_0.3.0_Multisport.zip
+      - patches/futplay-0.3.1-hotfix.py
+      - .github/workflows/android-apk.yml
   workflow_dispatch:
 
 permissions:
@@ -16,37 +19,24 @@ concurrency:
 
 jobs:
   build-android:
-    name: Test and build debug APK
+    name: Test and build FutPlay 0.3.1 APK
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Locate and extract FutPlay ZIP
+      - name: Locate and extract FutPlay source
         shell: bash
         run: |
-          ARCHIVE="$(find . -maxdepth 1 -type f -iname 'FutPlay_MVP_0.1.1_GitHub_Build*.zip' -print -quit)"
-
-          if [ -z "$ARCHIVE" ]; then
-            echo "ERRO: ZIP do FutPlay não encontrado."
-            ls -la
-            exit 1
-          fi
-
-          echo "ZIP encontrado: $ARCHIVE"
-
+          ARCHIVE="FutPlay_MVP_0.3.0_Multisport.zip"
+          test -f "$ARCHIVE" || { echo "Arquivo-base do FutPlay não encontrado"; ls -la; exit 1; }
           mkdir -p build-source
           unzip -q "$ARCHIVE" -d build-source
+          test -f build-source/FutPlay/package.json || { echo "package.json ausente no ZIP"; find build-source -maxdepth 3 -type f | head -80; exit 1; }
 
-          if [ ! -f build-source/FutPlay/package.json ]; then
-            echo "ERRO: package.json não encontrado."
-            find build-source -maxdepth 3 -type f | head -80
-            exit 1
-          fi
-
-          echo "Projeto extraído com sucesso."
+      - name: Apply FutPlay 0.3.1 backend hotfix
+        run: python3 patches/futplay-0.3.1-hotfix.py build-source/FutPlay
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -59,22 +49,28 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Check Supabase Edge Function types
+        working-directory: build-source/FutPlay
+        run: deno check supabase/functions/sports-data/index.ts
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
 
       - name: Accept Android SDK licenses
+        shell: bash
         run: |
           set +o pipefail
           yes | sdkmanager --licenses
 
       - name: Install Android SDK packages
-        run: |
-          sdkmanager \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install JavaScript dependencies
         working-directory: build-source/FutPlay
@@ -86,6 +82,9 @@ jobs:
 
       - name: Build web application
         working-directory: build-source/FutPlay
+        env:
+          VITE_SUPABASE_URL: https://eytcoeblttztlrocyted.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_YioRRyXmoE46rpacQCjaMQ_Mwa9D7eY
         run: npm run build
 
       - name: Generate Android project
@@ -102,10 +101,17 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon assembleDebug
 
+      - name: Create source bundle
+        shell: bash
+        run: |
+          cd build-source
+          zip -qr "$GITHUB_WORKSPACE/FutPlay-0.3.1-source.zip" FutPlay \
+            -x "FutPlay/node_modules/*" "FutPlay/android/*" "FutPlay/dist/*" "FutPlay/.git/*"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: FutPlay-debug-APK
+          name: FutPlay-0.3.1-debug-APK
           path: build-source/FutPlay/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
@@ -113,7 +119,15 @@ jobs:
       - name: Upload web application
         uses: actions/upload-artifact@v4
         with:
-          name: FutPlay-web-dist
+          name: FutPlay-0.3.1-web-dist
           path: build-source/FutPlay/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload clean source project
+        uses: actions/upload-artifact@v4
+        with:
+          name: FutPlay-0.3.1-source
+          path: FutPlay-0.3.1-source.zip
           if-no-files-found: error
           retention-days: 7
