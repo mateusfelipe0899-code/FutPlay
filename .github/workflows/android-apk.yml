@@ -1,6 +1,11 @@
 name: FutPlay 0.3.0 - Build Android APK
 
 on:
+  push:
+    branches:
+      - feat/futplay-0.2.0
+    paths:
+      - FutPlay_MVP_0.3.0_Multisport.zip
   workflow_dispatch:
 
 permissions:
